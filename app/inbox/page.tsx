@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { brand } from "../lib/brand";
 import { CATEGORIES, CATEGORY_ORDER } from "../lib/categories";
+import { ConnectModal } from "../components/ConnectModal";
 import type {
   CategoryId,
   ClassifiedEmail,
@@ -30,6 +31,9 @@ export default function InboxPage() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [source, setSource] = useState<"live" | "demo">("demo");
+  const [connectedEmail, setConnectedEmail] = useState<string | null>(null);
+  const [showConnect, setShowConnect] = useState(false);
 
   const load = useCallback(async (mode: EngineMode) => {
     setLoading(true);
@@ -42,11 +46,20 @@ export default function InboxPage() {
       setEngineUsed(data.engineUsed);
       setAiAvailable(Boolean(data.aiAvailable));
       setFallbackReason(data.fallbackReason);
+      setSource(data.source ?? "demo");
+      setConnectedEmail(data.connectedEmail ?? null);
       setSelected(new Set());
     } finally {
       setLoading(false);
     }
   }, []);
+
+  async function disconnect() {
+    await fetch("/api/connect", { method: "DELETE" });
+    setConnectedEmail(null);
+    setSource("demo");
+    load(engine);
+  }
 
   useEffect(() => {
     load(engine);
@@ -184,10 +197,36 @@ export default function InboxPage() {
         </nav>
 
         <div
-          className="border-t px-4 py-3 text-xs text-slate-400"
+          className="border-t px-4 py-3"
           style={{ borderColor: brand.colors.border }}
         >
-          Demo mailbox · connect Gmail/Outlook to go live
+          {source === "live" && connectedEmail ? (
+            <div className="text-xs">
+              <div className="flex items-center gap-1.5 font-medium text-emerald-600">
+                <span className="inline-block h-2 w-2 rounded-full bg-emerald-500" />
+                Live · {connectedEmail}
+              </div>
+              <button
+                onClick={disconnect}
+                className="mt-1 text-slate-400 underline hover:text-slate-600"
+              >
+                Disconnect
+              </button>
+            </div>
+          ) : (
+            <button
+              onClick={() => setShowConnect(true)}
+              className="w-full rounded-lg px-3 py-2 text-xs font-semibold text-white"
+              style={{ background: brand.colors.primary }}
+            >
+              + Connect mailbox
+            </button>
+          )}
+          <div className="mt-2 text-[11px] text-slate-400">
+            {source === "live"
+              ? "Actions apply to your real mailbox"
+              : "Demo mailbox · Gmail/Outlook or IMAP (Orange, GMX, Juno…)"}
+          </div>
         </div>
       </aside>
 
@@ -207,12 +246,28 @@ export default function InboxPage() {
             </div>
           </div>
 
-          <EngineToggle
-            engine={engine}
-            engineUsed={engineUsed}
-            aiAvailable={aiAvailable}
-            onChange={setEngine}
-          />
+          <div className="flex items-center gap-2">
+            {source === "live" ? (
+              <span className="hidden items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 sm:inline-flex">
+                <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                Live
+              </span>
+            ) : (
+              <button
+                onClick={() => setShowConnect(true)}
+                className="rounded-lg border px-3 py-1.5 text-xs font-semibold md:hidden"
+                style={{ borderColor: brand.colors.border, color: brand.colors.primary }}
+              >
+                + Connect
+              </button>
+            )}
+            <EngineToggle
+              engine={engine}
+              engineUsed={engineUsed}
+              aiAvailable={aiAvailable}
+              onChange={setEngine}
+            />
+          </div>
         </div>
 
         {/* Fallback / engine notice */}
@@ -339,6 +394,21 @@ export default function InboxPage() {
             {toast}
           </div>
         </div>
+      )}
+
+      {/* Connect modal */}
+      {showConnect && (
+        <ConnectModal
+          engine={engine}
+          onClose={() => setShowConnect(false)}
+          onConnected={(email, label) => {
+            setShowConnect(false);
+            setConnectedEmail(email);
+            setSource("live");
+            showToast(`Connected to ${label} (${email}).`);
+            load(engine);
+          }}
+        />
       )}
     </div>
   );
