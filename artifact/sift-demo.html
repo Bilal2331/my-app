@@ -1,0 +1,476 @@
+<title>Sift Inbox Demo</title>
+<style>
+  /* Layout: two-pane mail app — category rail + triaged list; collapses to a
+     single column with a horizontal category bar under ~760px. */
+  :root {
+    --brand: #4f46e5;
+    --brand-ink: #4338ca;
+    --accent: #0d9488;
+    --bg: #eef1f6;
+    --surface: #ffffff;
+    --surface-2: #f8fafc;
+    --border: #e2e8f0;
+    --ink: #0f172a;
+    --muted: #64748b;
+    --faint: #94a3b8;
+    --sel: #eef2ff;
+    --shadow: 0 1px 2px rgba(15,23,42,.05), 0 8px 24px rgba(15,23,42,.06);
+    --font: "Inter", system-ui, -apple-system, sans-serif;
+    --display: "Space Grotesk", var(--font);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0b1120; --surface: #121a2b; --surface-2: #0f1626;
+      --border: #26324a; --ink: #e8edf6; --muted: #93a1b8; --faint: #64748b;
+      --sel: #1e244a; --brand: #818cf8; --brand-ink: #a5b4fc;
+      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.35);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0b1120; --surface: #121a2b; --surface-2: #0f1626;
+    --border: #26324a; --ink: #e8edf6; --muted: #93a1b8; --faint: #64748b;
+    --sel: #1e244a; --brand: #818cf8; --brand-ink: #a5b4fc;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.35);
+    color-scheme: dark;
+  }
+
+  html, body { height: 100%; }
+  body { background: var(--bg); color: var(--ink); font-family: var(--font); }
+  * { box-sizing: border-box; }
+  button { font-family: inherit; cursor: pointer; }
+
+  .app { display: flex; height: 100%; overflow: hidden; }
+
+  /* Sidebar */
+  .side {
+    width: 234px; flex-shrink: 0; background: var(--surface);
+    border-right: 1px solid var(--border); display: flex; flex-direction: column;
+  }
+  .brand {
+    display: flex; align-items: center; gap: 9px; padding: 18px 18px 14px;
+    font-family: var(--display); font-weight: 700; font-size: 20px; letter-spacing: -.02em;
+  }
+  .brand .glyph { color: var(--brand); }
+  .side nav { flex: 1; overflow-y: auto; padding: 4px 10px 10px; }
+  .side .heading {
+    font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+    color: var(--faint); padding: 14px 8px 4px;
+  }
+  .nav-item {
+    width: 100%; display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; border: 0; background: transparent; color: var(--ink);
+    padding: 8px 9px; border-radius: 9px; font-size: 13.5px; text-align: left;
+  }
+  .nav-item:hover { background: var(--surface-2); }
+  .nav-item.active { background: var(--sel); font-weight: 600; }
+  .nav-item .lhs { display: flex; align-items: center; gap: 9px; min-width: 0; }
+  .nav-item .dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+  .nav-item .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nav-item .cnt { font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; }
+  .side .foot { border-top: 1px solid var(--border); padding: 14px; }
+
+  .connect-btn {
+    width: 100%; border: 0; border-radius: 9px; background: var(--brand);
+    color: #fff; font-weight: 600; font-size: 13px; padding: 9px;
+  }
+  .foot .live { font-size: 12px; }
+  .foot .live b { color: var(--accent); }
+  .foot .hint { margin-top: 8px; font-size: 11px; color: var(--faint); line-height: 1.4; }
+  .link-btn { border: 0; background: transparent; color: var(--muted); text-decoration: underline; font-size: 12px; padding: 0; margin-top: 4px; }
+
+  /* Main */
+  .main { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--bg); }
+  .toolbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 12px max(16px, env(safe-area-inset-right,0)) 12px max(16px, env(safe-area-inset-left,0));
+    background: var(--surface); border-bottom: 1px solid var(--border); flex-wrap: wrap;
+  }
+  .toolbar .title { font-weight: 600; font-size: 14px; }
+  .toolbar .sub { font-size: 12px; color: var(--muted); }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 9px; padding: 2px; background: var(--surface); }
+  .seg button { border: 0; background: transparent; color: var(--muted); font-size: 12px; font-weight: 600; padding: 5px 10px; border-radius: 7px; }
+  .seg button.on { background: var(--brand); color: #fff; }
+
+  /* category chips bar (mobile) */
+  .chips { display: none; gap: 6px; overflow-x: auto; padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--border); }
+  .chips::-webkit-scrollbar { height: 0; }
+  .chip { flex-shrink: 0; border: 1px solid var(--border); background: var(--surface); border-radius: 999px; padding: 5px 11px; font-size: 12px; font-weight: 600; color: var(--ink); }
+  .chip.active { background: var(--sel); border-color: var(--brand); }
+
+  .bulk {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    padding: 10px max(16px, env(safe-area-inset-right,0)) 10px max(16px, env(safe-area-inset-left,0));
+    background: var(--surface); border-bottom: 1px solid var(--border);
+  }
+  .check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+  .divider { width: 1px; height: 20px; background: var(--border); }
+  .btn {
+    border: 1px solid var(--border); background: var(--surface); color: var(--ink);
+    border-radius: 9px; padding: 6px 11px; font-size: 12px; font-weight: 600;
+  }
+  .btn:hover { background: var(--surface-2); }
+  .btn.danger { color: #dc2626; border-color: color-mix(in srgb, #dc2626 35%, var(--border)); }
+  .btn.danger:hover { background: color-mix(in srgb, #dc2626 10%, transparent); }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+
+  .list { flex: 1; overflow-y: auto; }
+  .row {
+    display: flex; align-items: flex-start; gap: 12px;
+    padding: 12px max(16px, env(safe-area-inset-right,0)) 12px calc(max(16px, env(safe-area-inset-left,0)) - 4px);
+    border-bottom: 1px solid var(--border); border-left: 4px solid var(--cat);
+    background: var(--surface);
+  }
+  .row:hover { background: var(--surface-2); }
+  .row.sel { background: var(--sel); }
+  .row input[type=checkbox] { margin-top: 3px; width: 16px; height: 16px; accent-color: var(--brand); flex-shrink: 0; }
+  .row .body { min-width: 0; flex: 1; border: 0; background: transparent; text-align: left; color: inherit; padding: 0; }
+  .row .line1 { display: flex; align-items: center; gap: 8px; }
+  .from { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 42%; }
+  .from.unread { font-weight: 700; }
+  .from.read { color: var(--muted); font-weight: 500; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0;
+    background: color-mix(in srgb, var(--cat) 16%, transparent); color: var(--cat);
+    border-radius: 999px; padding: 2px 8px; font-size: 11px; font-weight: 700;
+  }
+  .badge .pct { opacity: .65; font-weight: 600; }
+  .aitag { font-size: 10px; font-weight: 700; color: var(--accent); flex-shrink: 0; }
+  .when { margin-left: auto; font-size: 12px; color: var(--faint); flex-shrink: 0; font-variant-numeric: tabular-nums; }
+  .subject { margin-top: 2px; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .subject.read { color: var(--muted); }
+  .snippet { margin-top: 2px; font-size: 12.5px; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .detail { margin-top: 10px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; font-size: 13px; color: var(--ink); white-space: normal; }
+  .detail .meta { font-size: 11px; color: var(--faint); margin-bottom: 6px; }
+  .detail p { line-height: 1.55; margin: 0; }
+  .detail .why { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border); font-size: 11.5px; color: var(--muted); }
+
+  .empty { padding: 64px 20px; text-align: center; color: var(--faint); }
+  .empty .big { font-size: 30px; }
+
+  /* Toast */
+  .toast {
+    position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%);
+    background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 11px;
+    font-size: 13px; font-weight: 600; box-shadow: var(--shadow); z-index: 60;
+    max-width: 90vw; text-align: center;
+  }
+  :root[data-theme="dark"] .toast, :root:not([data-theme="light"]) .toast { background: #e8edf6; color: #0b1120; }
+
+  /* Modal */
+  .overlay { position: fixed; inset: 0; background: rgba(2,6,23,.5); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 70; }
+  .modal { width: 100%; max-width: 430px; background: var(--surface); border-radius: 16px; box-shadow: var(--shadow); padding: 22px; }
+  .modal h2 { font-family: var(--display); font-size: 18px; margin: 0; }
+  .modal .close { border: 0; background: transparent; color: var(--faint); font-size: 16px; }
+  .modal p.lede { font-size: 13px; color: var(--muted); margin: 6px 0 16px; line-height: 1.5; }
+  .field label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+  .field input { width: 100%; border: 1px solid var(--border); border-radius: 9px; padding: 9px 11px; font-size: 13px; background: var(--surface-2); color: var(--ink); }
+  .field input:focus { outline: 2px solid color-mix(in srgb, var(--brand) 50%, transparent); outline-offset: 1px; }
+  .field { margin-bottom: 12px; }
+  .detect { font-size: 12px; color: var(--muted); margin-top: -6px; margin-bottom: 12px; }
+  .detect b { color: var(--brand); }
+  .modal .primary { width: 100%; border: 0; border-radius: 10px; background: var(--brand); color: #fff; font-weight: 700; font-size: 14px; padding: 11px; }
+  .modal .primary:disabled { opacity: .4; }
+  .modal .note { text-align: center; font-size: 11px; color: var(--faint); margin-top: 10px; }
+  .servers { background: var(--surface-2); border-radius: 10px; padding: 10px; display: grid; gap: 8px; margin-bottom: 12px; }
+  .servers .srow { display: grid; grid-template-columns: 1fr 64px auto; gap: 6px; align-items: center; }
+  .servers input { border: 1px solid var(--border); border-radius: 7px; padding: 6px 8px; font-size: 12px; background: var(--surface); color: var(--ink); }
+  .servers .tag { font-size: 10px; color: var(--faint); }
+
+  @media (max-width: 760px) {
+    .side { display: none; }
+    .chips { display: flex; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .row, .nav-item, .btn { transition: background .12s ease; }
+  }
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap">
+
+<div class="app" id="app"></div>
+<div id="toast-root"></div>
+<div id="modal-root"></div>
+
+<script>
+/* ---------------- data model ---------------- */
+const CATEGORIES = {
+  important:   { label:"Important",          note:"Important",  color:"#d97706", icon:"⭐" },
+  scam:        { label:"Scam / Phishing",    note:"Scam",       color:"#dc2626", icon:"⚠️" },
+  invoice:     { label:"Invoices & Receipts",note:"Invoice",    color:"#059669", icon:"🧾" },
+  newsletter:  { label:"Newsletters",        note:"Newsletter", color:"#2563eb", icon:"📰" },
+  promotion:   { label:"Promotions",         note:"Promo",      color:"#ea580c", icon:"🏷️" },
+  social:      { label:"Social",             note:"Social",     color:"#8b5cf6", icon:"💬" },
+  personal:    { label:"Personal",           note:"Personal",   color:"#0d9488", icon:"✉️" },
+  updates:     { label:"Updates",            note:"Update",     color:"#64748b", icon:"🔔" },
+  uncategorized:{label:"Uncategorized",      note:"Other",      color:"#94a3b8", icon:"📩" },
+};
+const ORDER = ["important","personal","invoice","newsletter","promotion","social","updates","scam","uncategorized"];
+
+const hoursAgo = h => new Date(Date.now()-h*3600e3).toISOString();
+const RAW = [
+  { id:"m1", fromName:"Sara Bennani", from:"sara.bennani@gmail.com", domain:"gmail.com", subject:"Lunch on Friday?", snippet:"Hey! Are you free Friday around 1pm? Was thinking of that new place downtown.", body:"Hey! Are you free Friday around 1pm? Was thinking of that new place downtown. Let me know!", date:hoursAgo(1), read:false },
+  { id:"m2", fromName:"PayPal Security", from:"security@paypa1-secure-login.com", domain:"paypa1-secure-login.com", subject:"Urgent action required: verify your account or it will be suspended", snippet:"We noticed unusual activity. Click here to secure your account and confirm your password within 24 hours.", body:"We noticed unusual activity on your account. Click here to secure your account and confirm your password within 24 hours or it will be suspended.", date:hoursAgo(2), read:false },
+  { id:"m3", fromName:"Stripe", from:"receipts@stripe.com", domain:"stripe.com", subject:"Your invoice from Acme Studio — $49.00 paid", snippet:"Payment received. Invoice #INV-2041 for your monthly subscription. Amount due: $0.00.", body:"Payment received. Invoice #INV-2041 for your monthly subscription. Amount due: $0.00. Thank you.", date:hoursAgo(5), read:true },
+  { id:"m4", fromName:"Tech Digest Weekly", from:"newsletter@techdigest.com", domain:"techdigest.com", subject:"This week in tech: 7 stories you missed", snippet:"Your weekly roundup of the biggest stories in technology, curated by our editors.", body:"Your weekly roundup of the biggest stories in technology, curated by our editors.", date:hoursAgo(7), read:true, unsub:true },
+  { id:"m5", fromName:"ShopMega", from:"deals@shopmega.com", domain:"shopmega.com", subject:"⚡ 50% off everything — limited time only!", snippet:"Our biggest sale of the year. Free shipping on all orders. Shop now before the offer ends!", body:"Our biggest sale of the year. 50% off everything with free shipping. Shop now before this limited time offer ends tonight!", date:hoursAgo(9), read:false, unsub:true },
+  { id:"m6", fromName:"LinkedIn", from:"notify@linkedin.com", domain:"linkedin.com", subject:"You have 3 new connection requests", snippet:"People are trying to connect with you on LinkedIn.", body:"People are trying to connect with you on LinkedIn. View your invitations now.", date:hoursAgo(11), read:true, unsub:true },
+  { id:"m7", fromName:"DHL Express", from:"no-reply@dhl.com", domain:"dhl.com", subject:"Your package has shipped — tracking inside", snippet:"Good news! Your order is on its way. Tracking number: DH839201. Out for delivery soon.", body:"Good news! Your order is on its way. Tracking number: DH839201. Out for delivery soon.", date:hoursAgo(13), read:false },
+  { id:"m8", fromName:"International Lottery", from:"winner@mega-lottery-intl.net", domain:"mega-lottery-intl.net", subject:"Congratulations! You have won $1,000,000 — claim your prize", snippet:"You have won our grand prize. To claim your prize, send a small wire transfer to release the funds.", body:"Congratulations! You have won our grand prize of $1,000,000. To claim your prize, send a small wire transfer to release the funds and provide your bank details.", date:hoursAgo(15), read:false },
+  { id:"m9", fromName:"Mehdi El Idrissi", from:"m.elidrissi@outlook.com", domain:"outlook.com", subject:"Re: Project proposal — a few notes", snippet:"Thanks for sending this over. I added some comments on section 3, can we talk tomorrow?", body:"Thanks for sending this over. I added some comments on section 3 of the proposal. Can we talk tomorrow morning before the client call?", date:hoursAgo(18), read:false },
+  { id:"m10", fromName:"AWS Billing", from:"billing@aws.amazon.com", domain:"aws.amazon.com", subject:"Your AWS invoice is available — statement for October", snippet:"Your monthly statement is ready. Total amount due: $127.43. View your invoice online.", body:"Your monthly AWS statement is ready. Total amount due: $127.43. View and download your invoice from the billing console.", date:hoursAgo(22), read:true },
+  { id:"m11", fromName:"Product Hunt Daily", from:"digest@producthunt.com", domain:"producthunt.com", subject:"Today's top products", snippet:"The 5 most upvoted products today, delivered to your inbox.", body:"The 5 most upvoted products today, delivered to your inbox.", date:hoursAgo(24), read:true, unsub:true },
+  { id:"m12", fromName:"Your Bank", from:"alerts@yourbank.com", domain:"yourbank.com", subject:"New sign-in to your account", snippet:"We detected a new sign-in from a new device. If this was you, no action is needed.", body:"We detected a new sign-in to your account from a new device in Casablanca. If this was you, no action is needed.", date:hoursAgo(28), read:false },
+  { id:"m13", fromName:"TravelNow", from:"promo@travelnow.com", domain:"travelnow.com", subject:"Flash sale: flights from $29 — book now", snippet:"Huge discount on flights this weekend only. Save now with code FLY29. Offer ends Sunday.", body:"Huge discount on flights this weekend only. Save now with promo code FLY29. Offer ends Sunday night!", date:hoursAgo(33), read:true, unsub:true },
+  { id:"m14", fromName:"Account Services", from:"support@verify-account-update.info", domain:"verify-account-update.info", subject:"Your payment is on hold — update your billing now", snippet:"Your payment is on hold. Update your billing information immediately to avoid service interruption.", body:"Your payment is on hold. Update your billing information immediately by clicking the link below to avoid service interruption. This is urgent.", date:hoursAgo(36), read:false },
+  { id:"m15", fromName:"Design Weekly", from:"hello@designweekly.com", domain:"designweekly.com", subject:"Issue #212: color systems that scale", snippet:"This week: building color systems, type scales, and a great portfolio teardown.", body:"This week in Design Weekly: building color systems that scale, choosing type scales, and a portfolio teardown.", date:hoursAgo(40), read:true, unsub:true },
+];
+
+/* ---------------- rules classifier (ported) ---------------- */
+const has = (t, arr) => { for (const n of arr) if (t.includes(n)) return n; return null; };
+const SCAM = ["verify your account","suspended","unusual activity","confirm your password","click here to secure","you have won","congratulations you","claim your prize","wire transfer","urgent action required","your payment is on hold","update your billing","tax refund","inheritance"];
+const INVOICE = ["invoice","receipt","payment received","payment confirmation","amount due","subscription renewed","billed","statement","paid"];
+const PROMO = ["% off","sale","deal","discount","limited time","coupon","save now","shop now","free shipping","offer ends"];
+const SOCIAL = ["facebook.com","instagram.com","twitter.com","x.com","linkedin.com","tiktok.com","reddit.com","discord.com","youtube.com"];
+const UPDATE = ["security alert","new sign-in","password changed","verify it was you","your account"];
+const SHIP = ["shipped","out for delivery","tracking number","on its way"];
+const PERSONAL = ["gmail.com","outlook.com","hotmail.com","yahoo.com","icloud.com","proton.me"];
+
+function classify(e) {
+  const subject = e.subject.toLowerCase();
+  const text = subject + " " + (e.snippet + " " + e.body).toLowerCase();
+  const d = e.domain.toLowerCase();
+  const mk = (category, confidence, reason) => ({ category, confidence, reason });
+
+  const scam = has(text, SCAM);
+  const suspicious = /\d{4,}/.test(d) || /-(secure|login|verify|account|support)\./.test("-"+d) || d.split(".").length > 3;
+  if (scam && (suspicious || !PERSONAL.includes(d)))
+    return mk("scam", scam && suspicious ? .95 : .8, `Phishing-style wording ("${scam}")${suspicious ? " + suspicious sender domain" : ""}.`);
+
+  const ship = has(text, SHIP);
+  if (ship) return mk("updates", .78, `Shipping/delivery notice ("${ship}").`);
+
+  const inv = has(text, INVOICE);
+  if (inv) return mk("invoice", .85, `Mentions billing/receipt wording ("${inv}").`);
+
+  if (SOCIAL.some(s => d.endsWith(s))) return mk("social", .85, `From a social network (${d}).`);
+
+  if (e.unsub) {
+    const p = has(text, PROMO);
+    if (p) return mk("promotion", .82, `Marketing wording ("${p}") + unsubscribe header.`);
+    return mk("newsletter", .8, "Has a List-Unsubscribe header (bulk mail).");
+  }
+  const promo = has(text, PROMO);
+  if (promo) return mk("promotion", .7, `Marketing/sale wording ("${promo}").`);
+  const up = has(text, UPDATE);
+  if (up) return mk("updates", .68, `Account/notification wording ("${up}").`);
+  if (PERSONAL.includes(d)) return mk("personal", .6, `Direct message from ${d}.`);
+  if (e.body.length < 1200) return mk("important", .5, "Looks like a direct, personal message.");
+  return mk("uncategorized", .3, "No strong signals found.");
+}
+
+/* ---------------- providers (subset, for the connect demo) ---------------- */
+const PROVIDERS = [
+  { id:"gmail", label:"Gmail", domains:["gmail.com","googlemail.com"], auth:"oauth", imap:{host:"imap.gmail.com",port:993,tls:true}, smtp:{host:"smtp.gmail.com",port:465,tls:true} },
+  { id:"outlook", label:"Outlook / Microsoft 365", domains:["outlook.com","hotmail.com","live.com","msn.com"], auth:"oauth", imap:{host:"outlook.office365.com",port:993,tls:true}, smtp:{host:"smtp.office365.com",port:587,tls:false} },
+  { id:"yahoo", label:"Yahoo Mail", domains:["yahoo.com","yahoo.fr","ymail.com"], auth:"password", imap:{host:"imap.mail.yahoo.com",port:993,tls:true}, smtp:{host:"smtp.mail.yahoo.com",port:465,tls:true} },
+  { id:"icloud", label:"iCloud Mail", domains:["icloud.com","me.com","mac.com"], auth:"password", imap:{host:"imap.mail.me.com",port:993,tls:true}, smtp:{host:"smtp.mail.me.com",port:587,tls:false} },
+  { id:"gmx", label:"GMX", domains:["gmx.com","gmx.net","gmx.de","gmx.fr"], auth:"password", imap:{host:"imap.gmx.com",port:993,tls:true}, smtp:{host:"mail.gmx.com",port:587,tls:false} },
+  { id:"orange", label:"Orange", domains:["orange.fr","wanadoo.fr","laposte.net"], auth:"password", imap:{host:"imap.orange.fr",port:993,tls:true}, smtp:{host:"smtp.orange.fr",port:465,tls:true} },
+  { id:"free", label:"Free.fr", domains:["free.fr"], auth:"password", imap:{host:"imap.free.fr",port:993,tls:true}, smtp:{host:"smtp.free.fr",port:465,tls:true} },
+  { id:"juno", label:"Juno", domains:["juno.com"], auth:"password", imap:{host:"imap.juno.com",port:993,tls:true}, smtp:{host:"smtp.juno.com",port:587,tls:false} },
+  { id:"zoho", label:"Zoho Mail", domains:["zoho.com","zohomail.com"], auth:"password", imap:{host:"imap.zoho.com",port:993,tls:true}, smtp:{host:"smtp.zoho.com",port:465,tls:true} },
+];
+function detect(email) {
+  const domain = (email.split("@")[1] || "").toLowerCase().trim();
+  if (!domain) return { provider:null, custom:false, domain:"" };
+  const p = PROVIDERS.find(p => p.domains.includes(domain));
+  return { provider:p || null, custom:!p, domain };
+}
+
+/* ---------------- state ---------------- */
+let emails = RAW.map(e => ({ ...e, cls: classify(e), removed:false }));
+let filter = "all";
+let selected = new Set();
+let openId = null;
+let engine = "rules";
+
+const $ = s => document.querySelector(s);
+const live = () => emails.filter(e => !e.removed);
+
+function counts() {
+  const c = { all: live().length };
+  for (const e of live()) c[e.cls.category] = (c[e.cls.category]||0)+1;
+  return c;
+}
+function visible() {
+  const base = filter === "all" ? live() : live().filter(e => e.cls.category === filter);
+  return [...base].sort((a,b) => new Date(b.date) - new Date(a.date));
+}
+function rel(d) {
+  const h = Math.floor((Date.now()-new Date(d))/3600e3);
+  if (h < 1) return "now"; if (h < 24) return h+"h"; return Math.floor(h/24)+"d";
+}
+function toast(msg) {
+  const r = $("#toast-root");
+  r.innerHTML = `<div class="toast">${msg}</div>`;
+  clearTimeout(window.__t); window.__t = setTimeout(() => r.innerHTML = "", 3000);
+}
+
+/* ---------------- actions ---------------- */
+function act(action, ids) {
+  if (!ids.length) { toast("Nothing to do here."); return; }
+  const verb = { delete:"Deleted", archive:"Archived", unsubscribe:"Unsubscribed from", markRead:"Marked read" }[action];
+  emails = emails.map(e => {
+    if (!ids.includes(e.id)) return e;
+    if (action === "markRead") return { ...e, read:true };
+    return { ...e, removed:true };
+  });
+  selected = new Set();
+  render();
+  toast(`${verb} ${ids.length} email${ids.length>1?"s":""}.`);
+}
+const spamIds = () => live().filter(e => e.cls.category === "scam").map(e => e.id);
+const newsletterIds = () => live().filter(e => (e.cls.category==="newsletter"||e.cls.category==="promotion") && e.unsub).map(e => e.id);
+
+/* ---------------- render ---------------- */
+function render() {
+  const c = counts();
+  const navItems = [`<button class="nav-item ${filter==="all"?"active":""}" onclick="setFilter('all')">
+      <span class="lhs"><span class="dot" style="background:var(--ink)"></span><span class="lbl">📥 All mail</span></span>
+      <span class="cnt">${c.all||0}</span></button>`,
+    `<div class="heading">Categories</div>`];
+  for (const id of ORDER) {
+    const cat = CATEGORIES[id]; const n = c[id]||0;
+    if (!n && id === "uncategorized") continue;
+    navItems.push(`<button class="nav-item ${filter===id?"active":""}" onclick="setFilter('${id}')">
+      <span class="lhs"><span class="dot" style="background:${cat.color}"></span><span class="lbl">${cat.icon} ${cat.label}</span></span>
+      ${n?`<span class="cnt">${n}</span>`:""}</button>`);
+  }
+
+  const chips = [`<button class="chip ${filter==="all"?"active":""}" onclick="setFilter('all')">All ${c.all||0}</button>`];
+  for (const id of ORDER) { const cat = CATEGORIES[id]; const n=c[id]||0; if(!n)continue;
+    chips.push(`<button class="chip ${filter===id?"active":""}" onclick="setFilter('${id}')">${cat.icon} ${cat.note} ${n}</button>`); }
+
+  const vis = visible();
+  const sp = spamIds().length, nl = newsletterIds().length;
+  const allSel = vis.length>0 && vis.every(e => selected.has(e.id));
+
+  const rows = vis.length ? vis.map(e => {
+    const cat = CATEGORIES[e.cls.category]; const pct = Math.round(e.cls.confidence*100);
+    const sel = selected.has(e.id); const op = openId === e.id;
+    return `<div class="row ${sel?"sel":""}" style="--cat:${cat.color}">
+      <input type="checkbox" ${sel?"checked":""} onclick="event.stopPropagation()" onchange="toggleSel('${e.id}')">
+      <button class="body" onclick="toggleOpen('${e.id}')">
+        <div class="line1">
+          <span class="from ${e.read?"read":"unread"}">${e.fromName}</span>
+          <span class="badge" title="${e.cls.reason.replace(/"/g,'&quot;')}">${cat.icon} ${cat.note} <span class="pct">· ${pct}%</span></span>
+          ${engine==="ai"?`<span class="aitag">AI</span>`:""}
+          <span class="when">${rel(e.date)}</span>
+        </div>
+        <div class="subject ${e.read?"read":""}">${e.subject}</div>
+        <div class="snippet">${e.snippet}</div>
+        ${op?`<div class="detail">
+          <div class="meta">From ${e.fromName} &lt;${e.from}&gt;</div>
+          <p>${e.body}</p>
+          <div class="why">● ${cat.label} · Why: ${e.cls.reason}${e.unsub?" · has unsubscribe link":""}</div>
+        </div>`:""}
+      </button></div>`;
+  }).join("") : `<div class="empty"><div class="big">🎉</div><div>Nothing here. Inbox zero!</div></div>`;
+
+  $("#app").innerHTML = `
+    <aside class="side">
+      <div class="brand"><span class="glyph">◆</span> Sift</div>
+      <nav>${navItems.join("")}</nav>
+      <div class="foot">
+        <button class="connect-btn" onclick="openConnect()">+ Connect mailbox</button>
+        <div class="hint">Demo mailbox · Gmail/Outlook or IMAP (Orange, GMX, Juno…)</div>
+      </div>
+    </aside>
+    <main class="main">
+      <div class="toolbar">
+        <div>
+          <div class="title">${filter==="all"?"All mail":CATEGORIES[filter].label}</div>
+          <div class="sub">${vis.length} email${vis.length===1?"":"s"}</div>
+        </div>
+        <div class="seg">
+          <button class="${engine==="rules"?"on":""}" onclick="setEngine('rules')">⚡ Rules</button>
+          <button class="${engine==="ai"?"on":""}" onclick="setEngine('ai')">🤖 AI (Claude)</button>
+        </div>
+      </div>
+      <div class="chips">${chips.join("")}</div>
+      <div class="bulk">
+        <label class="check"><input type="checkbox" ${allSel?"checked":""} onchange="toggleAll()"> ${selected.size?selected.size+" selected":"Select all"}</label>
+        <span class="divider"></span>
+        <button class="btn danger" ${sp?"":"disabled"} onclick="act('delete', spamIds())">🗑️ Delete all spam ${sp?`(${sp})`:""}</button>
+        <button class="btn" ${nl?"":"disabled"} onclick="act('unsubscribe', newsletterIds())">🔕 Unsubscribe newsletters ${nl?`(${nl})`:""}</button>
+        ${selected.size?`<span class="divider"></span>
+          <button class="btn" onclick="act('archive',[...selected])">📦 Archive</button>
+          <button class="btn" onclick="act('markRead',[...selected])">✓ Mark read</button>
+          <button class="btn danger" onclick="act('delete',[...selected])">🗑️ Delete</button>`:""}
+      </div>
+      <div class="list">${rows}</div>
+    </main>`;
+}
+
+/* ---------------- handlers ---------------- */
+window.setFilter = f => { filter = f; render(); };
+window.setEngine = e => {
+  engine = e; render();
+  if (e === "ai") toast("In the live app, Claude classifies each email on the server. This shareable demo runs the free rules engine.");
+};
+window.toggleSel = id => { selected.has(id)?selected.delete(id):selected.add(id); render(); };
+window.toggleAll = () => {
+  const vis = visible();
+  const allSel = vis.length>0 && vis.every(e => selected.has(e.id));
+  selected = allSel ? new Set() : new Set(vis.map(e => e.id));
+  render();
+};
+window.toggleOpen = id => { openId = openId===id?null:id; render(); };
+
+/* ---------------- connect modal ---------------- */
+let mEmail = "", mShowServers = false, mImap = null, mSmtp = null;
+window.openConnect = () => { mEmail=""; mShowServers=false; renderModal(); };
+window.closeConnect = () => { $("#modal-root").innerHTML=""; };
+window.onMEmail = v => { mEmail = v; const d = detect(v); const p = d.provider; mImap = p?{...p.imap}:{host:d.domain?`imap.${d.domain}`:"",port:993,tls:true}; mSmtp = p?{...p.smtp}:{host:d.domain?`smtp.${d.domain}`:"",port:465,tls:true}; renderModal(true); };
+window.toggleServers = () => { mShowServers=!mShowServers; renderModal(); };
+window.fakeConnect = () => { $("#modal-root").innerHTML=""; toast("In the live app this signs in over IMAP and loads your real inbox. The demo stops here."); };
+
+function renderModal(keepFocus) {
+  const d = detect(mEmail);
+  const p = d.provider;
+  const label = p ? p.label : (d.domain || "");
+  const isOauth = p && p.auth === "oauth";
+  const showServers = mShowServers || (d.custom && d.domain);
+  const r = $("#modal-root");
+  r.innerHTML = `<div class="overlay" onclick="if(event.target===this)closeConnect()">
+    <div class="modal">
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <h2>Connect your mailbox</h2>
+        <button class="close" onclick="closeConnect()">✕</button>
+      </div>
+      <p class="lede">Gmail & Outlook use secure sign-in. Other providers — Orange, GMX, Juno, Yahoo, iCloud… — connect over IMAP/SMTP with an app password.</p>
+      <div class="field">
+        <label>Email address</label>
+        <input id="m-email" type="email" placeholder="you@orange.fr" value="${mEmail.replace(/"/g,'&quot;')}" oninput="onMEmail(this.value)">
+      </div>
+      ${d.domain?`<div class="detect">Detected: <b>${label}</b> · ${isOauth?"secure sign-in available":"IMAP/SMTP"}${d.custom?" · unknown provider, check servers":""}</div>`:""}
+      ${isOauth?`<button class="btn" style="width:100%;margin-bottom:12px" disabled>Sign in with ${label} (OAuth — in live app)</button>`:""}
+      <div class="field">
+        <label>${isOauth?"…or app password":"Password / app password"}</label>
+        <input type="password" placeholder="app password">
+      </div>
+      <button class="link-btn" onclick="toggleServers()">${showServers?"Hide":"Advanced:"} IMAP/SMTP server settings</button>
+      ${showServers?`<div class="servers" style="margin-top:8px">
+        <div class="srow"><input value="${mImap?.host||""}" placeholder="imap host"><input value="${mImap?.port||993}"><span class="tag">IMAP · TLS</span></div>
+        <div class="srow"><input value="${mSmtp?.host||""}" placeholder="smtp host"><input value="${mSmtp?.port||465}"><span class="tag">SMTP · TLS</span></div>
+      </div>`:""}
+      <button class="primary" ${mEmail?"":"disabled"} onclick="fakeConnect()">Connect mailbox</button>
+      <p class="note">Prototype demo · no real mailbox is contacted here.</p>
+    </div></div>`;
+  if (keepFocus) { const i = $("#m-email"); if (i){ i.focus(); i.setSelectionRange(i.value.length,i.value.length);} }
+}
+
+render();
+</script>
