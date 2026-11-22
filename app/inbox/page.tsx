@@ -202,9 +202,15 @@ export default function InboxPage() {
         className="hidden w-64 shrink-0 flex-col border-r bg-white md:flex"
         style={{ borderColor: brand.colors.border }}
       >
-        <Link href="/" className="flex items-center gap-2 px-5 py-5 text-lg font-bold">
+        <Link href="/" className="flex items-center gap-2 px-5 pb-2 pt-5 text-lg font-bold">
           <span style={{ color: brand.colors.primary }}>{brand.logoGlyph}</span>
           {brand.name}
+        </Link>
+        <Link
+          href="/dashboard"
+          className="mx-3 mb-1 flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm text-slate-600 hover:bg-slate-50"
+        >
+          📊 Insights
         </Link>
 
         <nav className="scroll-thin flex-1 overflow-y-auto px-3 pb-4">
