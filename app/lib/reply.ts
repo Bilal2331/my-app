@@ -39,6 +39,51 @@ function buildSystem(language: string | undefined, hasInstruction: boolean): str
   ].join(" ");
 }
 
+export interface DraftComposeInput {
+  /** What the user wants to say, in ANY language. */
+  instruction: string;
+  /** Target language label, or "auto". */
+  language?: string;
+  /** Optional recipient, for tone/context. */
+  to?: string;
+}
+
+/** Draft a brand-new email (not a reply) from a free-form instruction. */
+export async function draftCompose(input: DraftComposeInput): Promise<{ subject: string; body: string }> {
+  if (!isAiConfigured()) throw new Error("ANTHROPIC_API_KEY not configured");
+
+  const lang =
+    !input.language || input.language.toLowerCase() === "auto"
+      ? "Write in the language the instruction is written in."
+      : `Write in ${input.language}.`;
+
+  const client = new Anthropic();
+  const message = await client.messages.create({
+    model: MODEL,
+    max_tokens: 1024,
+    system: [
+      "You write complete emails from a short instruction.",
+      lang,
+      "Return STRICT JSON only: {\"subject\":\"...\",\"body\":\"...\"}.",
+      "The subject is short; the body is ready to send with no placeholders unless asked.",
+    ].join(" "),
+    messages: [
+      {
+        role: "user",
+        content: `${input.to ? `Recipient: ${input.to}\n` : ""}Instruction: ${input.instruction}`,
+      },
+    ],
+  });
+
+  const block = message.content.find((b) => b.type === "text");
+  const raw = block && "text" in block ? block.text : "";
+  const start = raw.indexOf("{");
+  const end = raw.lastIndexOf("}");
+  if (start === -1 || end === -1) throw new Error("No JSON in AI response");
+  const parsed = JSON.parse(raw.slice(start, end + 1)) as { subject?: string; body?: string };
+  return { subject: parsed.subject ?? "", body: parsed.body ?? "" };
+}
+
 export async function draftReply(input: DraftReplyInput): Promise<string> {
   if (!isAiConfigured()) {
     throw new Error("ANTHROPIC_API_KEY not configured");

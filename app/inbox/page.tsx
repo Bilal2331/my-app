@@ -6,6 +6,7 @@ import { brand } from "../lib/brand";
 import { CATEGORIES, CATEGORY_ORDER } from "../lib/categories";
 import { ConnectModal } from "../components/ConnectModal";
 import { ReplyComposer } from "../components/ReplyComposer";
+import { ComposeModal } from "../components/ComposeModal";
 import type {
   CategoryId,
   ClassifiedEmail,
@@ -37,6 +38,7 @@ export default function InboxPage() {
   const [showConnect, setShowConnect] = useState(false);
   const [query, setQuery] = useState("");
   const [undo, setUndo] = useState<{ ids: string[]; label: string } | null>(null);
+  const [showCompose, setShowCompose] = useState(false);
 
   const load = useCallback(async (mode: EngineMode) => {
     setLoading(true);
@@ -206,6 +208,13 @@ export default function InboxPage() {
           <span style={{ color: brand.colors.primary }}>{brand.logoGlyph}</span>
           {brand.name}
         </Link>
+        <button
+          onClick={() => setShowCompose(true)}
+          className="mx-3 mb-1 flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-white"
+          style={{ background: brand.colors.primary }}
+        >
+          ✎ Compose
+        </button>
         <Link
           href="/dashboard"
           className="mx-3 mb-1 flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm text-slate-600 hover:bg-slate-50"
@@ -463,6 +472,11 @@ export default function InboxPage() {
             )}
           </div>
         </div>
+      )}
+
+      {/* Compose modal */}
+      {showCompose && (
+        <ComposeModal onClose={() => setShowCompose(false)} onToast={showToast} />
       )}
 
       {/* Connect modal */}
