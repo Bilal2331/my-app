@@ -7,6 +7,7 @@ import { CATEGORIES, CATEGORY_ORDER } from "../lib/categories";
 import { ConnectModal } from "../components/ConnectModal";
 import { ReplyComposer } from "../components/ReplyComposer";
 import { ComposeModal } from "../components/ComposeModal";
+import { applyUserRules, loadUserRules } from "../lib/userRules";
 import type {
   CategoryId,
   ClassifiedEmail,
@@ -47,7 +48,27 @@ export default function InboxPage() {
         cache: "no-store",
       });
       const data = await res.json();
-      setEmails(data.emails as LocalEmail[]);
+      const fetched = data.emails as LocalEmail[];
+      // Apply the user's automation rules to the freshly loaded inbox.
+      const rules = loadUserRules();
+      const outcomes = applyUserRules(fetched, rules);
+      let ruleHits = 0;
+      const withRules = fetched.map((e) => {
+        const o = outcomes.get(e.id);
+        if (!o) return e;
+        ruleHits++;
+        if (o.action === "markRead") return { ...e, read: true };
+        if (o.action === "label" && o.label)
+          return {
+            ...e,
+            classification: { ...e.classification, category: o.label, reason: "Your rule" },
+          };
+        return { ...e, removed: true, removedBy: "rule" };
+      });
+      setEmails(withRules);
+      if (ruleHits > 0) {
+        setTimeout(() => showToast(`${ruleHits} email${ruleHits === 1 ? "" : "s"} handled by your rules.`), 300);
+      }
       setEngineUsed(data.engineUsed);
       setAiAvailable(Boolean(data.aiAvailable));
       setFallbackReason(data.fallbackReason);
@@ -217,9 +238,15 @@ export default function InboxPage() {
         </button>
         <Link
           href="/dashboard"
-          className="mx-3 mb-1 flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm text-slate-600 hover:bg-slate-50"
+          className="mx-3 flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm text-slate-600 hover:bg-slate-50"
         >
           📊 Insights
+        </Link>
+        <Link
+          href="/rules"
+          className="mx-3 mb-1 flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm text-slate-600 hover:bg-slate-50"
+        >
+          ⚙️ Rules
         </Link>
 
         <nav className="scroll-thin flex-1 overflow-y-auto px-3 pb-4">
