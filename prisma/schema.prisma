@@ -1,0 +1,168 @@
+// Mailnook database schema.
+// Provision a Postgres DB (Neon/Supabase), put its URL in DATABASE_URL, then:
+//   npx prisma migrate dev --name init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------- Auth.js (NextAuth) ----------
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime?
+  image         String?
+  plan          Plan      @default(FREE)
+  createdAt     DateTime  @default(now())
+
+  accounts      Account[]
+  sessions      Session[]
+  mailboxes     Mailbox[]
+  rules         Rule[]
+  sendLogs      SendLog[]
+  subscription  Subscription?
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// ---------- Mailnook domain ----------
+
+enum Plan {
+  FREE
+  PRO
+}
+
+enum MailAuth {
+  OAUTH
+  PASSWORD
+}
+
+// A mailbox the user connected (their existing account) or we provisioned.
+model Mailbox {
+  id          String   @id @default(cuid())
+  userId      String
+  address     String
+  provider    String // gmail, outlook, orange, imap, mailnook...
+  auth        MailAuth
+  // Credentials are stored ENCRYPTED at rest (app-level encryption), never plain.
+  secretEnc   String?  @db.Text // encrypted OAuth refresh token or IMAP password
+  imapHost    String?
+  imapPort    Int?
+  smtpHost    String?
+  smtpPort    Int?
+  hosted      Boolean  @default(false) // true = a @mailnook mailbox we host
+  lastSyncAt  DateTime?
+  createdAt   DateTime @default(now())
+
+  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  classifications Classification[]
+
+  @@unique([userId, address])
+}
+
+enum RuleField {
+  SENDER
+  DOMAIN
+  SUBJECT
+}
+
+enum RuleAction {
+  ARCHIVE
+  DELETE
+  MARK_READ
+  LABEL
+}
+
+model Rule {
+  id        String     @id @default(cuid())
+  userId    String
+  field     RuleField
+  contains  String
+  action    RuleAction
+  label     String? // category id when action = LABEL
+  order     Int        @default(0)
+  createdAt DateTime   @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// Cache of AI/rules classifications, keyed by message id — avoids re-running AI.
+model Classification {
+  id         String   @id @default(cuid())
+  mailboxId  String
+  messageId  String // provider message-id / uid
+  category   String
+  confidence Float
+  engine     String // rules | ai
+  createdAt  DateTime @default(now())
+
+  mailbox Mailbox @relation(fields: [mailboxId], references: [id], onDelete: Cascade)
+
+  @@unique([mailboxId, messageId])
+}
+
+// One row per sent email — powers quota enforcement and abuse monitoring.
+model SendLog {
+  id        String   @id @default(cuid())
+  userId    String
+  toAddress String
+  status    String   @default("sent") // sent | bounced | complained
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model Subscription {
+  id                 String   @id @default(cuid())
+  userId             String   @unique
+  plan               Plan     @default(FREE)
+  status             String   @default("active") // active | past_due | canceled
+  stripeCustomerId   String?
+  stripeSubscriptionId String?
+  currentPeriodEnd   DateTime?
+  createdAt          DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
