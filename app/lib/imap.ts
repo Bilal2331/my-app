@@ -108,7 +108,8 @@ export async function runImapAction(
         "[Gmail]/Trash",
       ]);
       if (!moved) {
-        await client.messageFlagsAdd(seq, ["\\Deleted"], opts);
+        // No Trash folder — flag \Deleted and expunge in one step.
+        await client.messageDelete(seq, { uid: true });
       }
     }
   } finally {

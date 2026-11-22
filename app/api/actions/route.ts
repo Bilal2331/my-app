@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { BulkActionRequest, BulkActionResult } from "@/app/lib/types";
 import { getConnection, CONN_COOKIE } from "@/app/lib/connectionStore";
-import { runImapAction } from "@/app/lib/imap";
+import { runImapAction, fetchImapInbox } from "@/app/lib/imap";
 import { unsubscribe } from "@/app/lib/smtp";
-import { fetchImapInbox } from "@/app/lib/imap";
 
 export const dynamic = "force-dynamic";
 

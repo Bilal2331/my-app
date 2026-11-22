@@ -38,6 +38,9 @@ interface AiItem {
   reason: string;
 }
 
+// Keep each request small enough that the JSON response never truncates.
+const CHUNK_SIZE = 15;
+
 export async function classifyWithAI(
   emails: RawEmail[]
 ): Promise<Map<string, Classification>> {
@@ -47,7 +50,31 @@ export async function classifyWithAI(
   if (emails.length === 0) return new Map();
 
   const client = new Anthropic();
+  const chunks: RawEmail[][] = [];
+  for (let i = 0; i < emails.length; i += CHUNK_SIZE) {
+    chunks.push(emails.slice(i, i + CHUNK_SIZE));
+  }
 
+  const result = new Map<string, Classification>();
+  // Chunks run in parallel; a chunk that fails leaves its emails for the
+  // rules fallback upstream instead of failing the whole batch.
+  await Promise.all(
+    chunks.map(async (chunk) => {
+      try {
+        const classified = await classifyChunk(client, chunk);
+        for (const [id, cls] of classified) result.set(id, cls);
+      } catch {
+        /* leave this chunk to the rules fallback */
+      }
+    })
+  );
+  return result;
+}
+
+async function classifyChunk(
+  client: Anthropic,
+  emails: RawEmail[]
+): Promise<Map<string, Classification>> {
   const payload = emails.map((e) => ({
     id: e.id,
     from: `${e.fromName} <${e.from}>`,
@@ -58,7 +85,7 @@ export async function classifyWithAI(
 
   const message = await client.messages.create({
     model: MODEL,
-    max_tokens: 1500,
+    max_tokens: 2048,
     system: buildSystemPrompt(),
     messages: [
       {
@@ -72,22 +99,21 @@ export async function classifyWithAI(
 
   const textBlock = message.content.find((b) => b.type === "text");
   const raw = textBlock && "text" in textBlock ? textBlock.text : "";
-  const jsonStr = extractJson(raw);
-  const parsed = JSON.parse(jsonStr) as { items: AiItem[] };
+  const parsed = JSON.parse(extractJson(raw)) as { items: AiItem[] };
 
-  const result = new Map<string, Classification>();
+  const out = new Map<string, Classification>();
   for (const item of parsed.items ?? []) {
     const category = (VALID.includes(item.category as CategoryId)
       ? item.category
       : "uncategorized") as CategoryId;
-    result.set(item.id, {
+    out.set(item.id, {
       category,
       confidence: clamp01(item.confidence),
       reason: item.reason || "Classified by Claude.",
       engine: "ai",
     });
   }
-  return result;
+  return out;
 }
 
 function clamp01(n: number): number {

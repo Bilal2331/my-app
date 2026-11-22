@@ -24,6 +24,25 @@ interface ConnectBody {
   smtp?: ServerConfig;
 }
 
+// Block obvious SSRF targets: a user-supplied IMAP/SMTP host must not point at
+// localhost, link-local, or private network ranges. (A full guard resolves DNS;
+// this stops the common cases before we open a socket.)
+function isDisallowedHost(host: string): boolean {
+  const h = (host || "").toLowerCase().trim();
+  if (!h) return true;
+  if (h === "localhost" || h.endsWith(".localhost") || h.endsWith(".local")) return true;
+  if (h === "0.0.0.0" || h === "::1" || h === "[::1]") return true;
+  // IPv4 literals in private / loopback / link-local ranges.
+  if (/^127\./.test(h)) return true;
+  if (/^10\./.test(h)) return true;
+  if (/^192\.168\./.test(h)) return true;
+  if (/^169\.254\./.test(h)) return true;
+  if (/^172\.(1[6-9]|2\d|3[01])\./.test(h)) return true;
+  // Cloud metadata endpoint.
+  if (h === "169.254.169.254" || h === "metadata.google.internal") return true;
+  return false;
+}
+
 export async function POST(req: NextRequest) {
   let body: ConnectBody;
   try {
@@ -56,6 +75,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       { error: "Could not determine IMAP server — enter it manually." },
       { status: 422 }
+    );
+  }
+
+  if (isDisallowedHost(conn.imap.host) || (conn.smtp && isDisallowedHost(conn.smtp.host))) {
+    return NextResponse.json(
+      { error: "That mail server address is not allowed." },
+      { status: 400 }
     );
   }
 
