@@ -2,10 +2,10 @@
 // Everything in the UI reads from here, so changing the brand is a one-file edit.
 
 export const brand = {
-  name: "Sift",
-  tagline: "Your inbox, sifted.",
+  name: "Mailnook",
+  tagline: "Email that sorts itself.",
   description:
-    "Connect your mailbox and let Sift color, tag and clean up every email automatically.",
+    "Connect your mailbox and let Mailnook color, tag and clean up every email automatically.",
   // Primary brand color (indigo) and accent (teal).
   colors: {
     primary: "#4f46e5",

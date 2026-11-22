@@ -1,4 +1,4 @@
-// Core domain types for Sift
+// Core domain types for Mailnook
 
 export type CategoryId =
   | "important"

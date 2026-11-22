@@ -1,6 +1,6 @@
-// Sift service worker — app-shell caching + offline fallback.
+// Mailnook service worker — app-shell caching + offline fallback.
 // Bump CACHE when the shell changes to invalidate old entries.
-const CACHE = "sift-v1";
+const CACHE = "mailnook-v1";
 const SHELL = ["/", "/inbox", "/manifest.webmanifest", "/icon-192.png"];
 
 self.addEventListener("install", (event) => {
