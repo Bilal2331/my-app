@@ -35,6 +35,8 @@ export default function InboxPage() {
   const [source, setSource] = useState<"live" | "demo">("demo");
   const [connectedEmail, setConnectedEmail] = useState<string | null>(null);
   const [showConnect, setShowConnect] = useState(false);
+  const [query, setQuery] = useState("");
+  const [undo, setUndo] = useState<{ ids: string[]; label: string } | null>(null);
 
   const load = useCallback(async (mode: EngineMode) => {
     setLoading(true);
@@ -83,14 +85,21 @@ export default function InboxPage() {
   }, [live]);
 
   const visible = useMemo(() => {
-    const base =
-      filter === "all"
-        ? live
-        : live.filter((e) => e.classification.category === filter);
+    const q = query.trim().toLowerCase();
+    const base = live.filter((e) => {
+      if (filter !== "all" && e.classification.category !== filter) return false;
+      if (!q) return true;
+      return (
+        e.fromName.toLowerCase().includes(q) ||
+        e.from.toLowerCase().includes(q) ||
+        e.subject.toLowerCase().includes(q) ||
+        e.snippet.toLowerCase().includes(q)
+      );
+    });
     return [...base].sort(
       (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
     );
-  }, [live, filter]);
+  }, [live, filter, query]);
 
   const spamCount = counts["scam"] ?? 0;
   const newsletterCount =
@@ -132,10 +141,41 @@ export default function InboxPage() {
         })
       );
       setSelected(new Set());
-      showToast(data.message);
+      // Offer undo for actions that remove rows from the inbox.
+      if (action !== "markRead") {
+        setUndo({ ids, label: data.message });
+        setToast(data.message);
+        setTimeout(() => setToast(null), 6000);
+        setTimeout(() => setUndo(null), 6000);
+      } else {
+        showToast(data.message);
+      }
     } finally {
       setBusy(false);
     }
+  }
+
+  function undoLast() {
+    if (!undo) return;
+    const ids = undo.ids;
+    setEmails((prev) =>
+      prev.map((e) =>
+        ids.includes(e.id)
+          ? { ...e, removed: false, unsubscribed: false, removedBy: undefined }
+          : e
+      )
+    );
+    setUndo(null);
+    showToast(`Restored ${ids.length} email${ids.length === 1 ? "" : "s"}.`);
+  }
+
+  function openEmail(id: string) {
+    if (openId !== id) {
+      setEmails((prev) =>
+        prev.map((e) => (e.id === id ? { ...e, read: true } : e))
+      );
+    }
+    setOpenId((cur) => (cur === id ? null : id));
   }
 
   const toggleSelect = (id: string) => {
@@ -245,6 +285,20 @@ export default function InboxPage() {
             <div className="text-xs text-slate-500">
               {visible.length} email{visible.length === 1 ? "" : "s"}
             </div>
+          </div>
+
+          <div className="relative order-last w-full sm:order-none sm:w-64">
+            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
+              🔍
+            </span>
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search mail…"
+              className="w-full rounded-lg border bg-slate-50 py-1.5 pl-9 pr-3 text-sm outline-none focus:ring-2"
+              style={{ borderColor: brand.colors.border }}
+            />
           </div>
 
           <div className="flex items-center gap-2">
@@ -379,9 +433,7 @@ export default function InboxPage() {
                 selected={selected.has(email.id)}
                 open={openId === email.id}
                 onSelect={() => toggleSelect(email.id)}
-                onOpen={() =>
-                  setOpenId((cur) => (cur === email.id ? null : email.id))
-                }
+                onOpen={() => openEmail(email.id)}
                 onToast={showToast}
               />
             ))
@@ -391,9 +443,18 @@ export default function InboxPage() {
 
       {/* Toast */}
       {toast && (
-        <div className="pointer-events-none fixed bottom-5 left-1/2 z-50 -translate-x-1/2">
-          <div className="rounded-xl bg-ink px-4 py-2.5 text-sm font-medium text-white shadow-lg">
-            {toast}
+        <div className="fixed bottom-5 left-1/2 z-50 -translate-x-1/2">
+          <div className="flex items-center gap-3 rounded-xl bg-ink px-4 py-2.5 text-sm font-medium text-white shadow-lg">
+            <span>{toast}</span>
+            {undo && (
+              <button
+                onClick={undoLast}
+                className="rounded-md px-2 py-0.5 text-xs font-bold text-white underline"
+                style={{ color: "#a5b4fc" }}
+              >
+                Undo
+              </button>
+            )}
           </div>
         </div>
       )}
