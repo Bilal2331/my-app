@@ -5,6 +5,7 @@ import Link from "next/link";
 import { brand } from "../lib/brand";
 import { CATEGORIES, CATEGORY_ORDER } from "../lib/categories";
 import { ConnectModal } from "../components/ConnectModal";
+import { ReplyComposer } from "../components/ReplyComposer";
 import type {
   CategoryId,
   ClassifiedEmail,
@@ -381,6 +382,7 @@ export default function InboxPage() {
                 onOpen={() =>
                   setOpenId((cur) => (cur === email.id ? null : email.id))
                 }
+                onToast={showToast}
               />
             ))
           )}
@@ -527,12 +529,14 @@ function EmailRow({
   open,
   onSelect,
   onOpen,
+  onToast,
 }: {
   email: LocalEmail;
   selected: boolean;
   open: boolean;
   onSelect: () => void;
   onOpen: () => void;
+  onToast: (msg: string) => void;
 }) {
   const cat = CATEGORIES[email.classification.category];
   const conf = Math.round(email.classification.confidence * 100);
@@ -557,43 +561,45 @@ function EmailRow({
           className="mt-1 h-4 w-4 accent-[var(--brand)]"
         />
 
-        <button onClick={onOpen} className="min-w-0 flex-1 text-left">
-          <div className="flex items-center gap-2">
-            <span
-              className={`truncate text-sm ${
-                email.read ? "font-medium text-slate-600" : "font-bold text-ink"
+        <div className="min-w-0 flex-1">
+          <button onClick={onOpen} className="block w-full text-left">
+            <div className="flex items-center gap-2">
+              <span
+                className={`truncate text-sm ${
+                  email.read ? "font-medium text-slate-600" : "font-bold text-ink"
+                }`}
+              >
+                {email.fromName}
+              </span>
+              <span
+                className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                style={{ background: cat.tint, color: cat.color }}
+                title={email.classification.reason}
+              >
+                {cat.icon} {cat.note}
+                <span className="opacity-60">· {conf}%</span>
+              </span>
+              {email.classification.engine === "ai" && (
+                <span className="shrink-0 text-[10px] font-semibold text-teal-600">
+                  AI
+                </span>
+              )}
+              <span className="ml-auto shrink-0 text-xs text-slate-400">
+                {timeLabel}
+              </span>
+            </div>
+
+            <div
+              className={`mt-0.5 truncate text-sm ${
+                email.read ? "text-slate-500" : "text-ink"
               }`}
             >
-              {email.fromName}
-            </span>
-            <span
-              className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold"
-              style={{ background: cat.tint, color: cat.color }}
-              title={email.classification.reason}
-            >
-              {cat.icon} {cat.note}
-              <span className="opacity-60">· {conf}%</span>
-            </span>
-            {email.classification.engine === "ai" && (
-              <span className="shrink-0 text-[10px] font-semibold text-teal-600">
-                AI
-              </span>
-            )}
-            <span className="ml-auto shrink-0 text-xs text-slate-400">
-              {timeLabel}
-            </span>
-          </div>
-
-          <div
-            className={`mt-0.5 truncate text-sm ${
-              email.read ? "text-slate-500" : "text-ink"
-            }`}
-          >
-            {email.subject}
-          </div>
-          <div className="mt-0.5 truncate text-xs text-slate-400">
-            {email.snippet}
-          </div>
+              {email.subject}
+            </div>
+            <div className="mt-0.5 truncate text-xs text-slate-400">
+              {email.snippet}
+            </div>
+          </button>
 
           {open && (
             <div className="mt-3 rounded-lg bg-slate-50 p-3 text-sm text-slate-700">
@@ -601,7 +607,7 @@ function EmailRow({
                 From {email.fromName} &lt;{email.from}&gt;
               </div>
               <p className="whitespace-pre-wrap leading-relaxed">{email.body}</p>
-              <div className="mt-3 flex items-center gap-2 border-t border-slate-200 pt-2 text-xs text-slate-500">
+              <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-2 text-xs text-slate-500">
                 <span style={{ color: cat.color }}>● {cat.label}</span>
                 <span>·</span>
                 <span>Why: {email.classification.reason}</span>
@@ -612,9 +618,10 @@ function EmailRow({
                   </>
                 )}
               </div>
+              <ReplyComposer email={email} onToast={onToast} />
             </div>
           )}
-        </button>
+        </div>
       </div>
     </div>
   );
