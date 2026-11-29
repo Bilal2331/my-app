@@ -12,6 +12,7 @@ import {
   CONN_COOKIE,
 } from "@/app/lib/connectionStore";
 import type { EngineMode } from "@/app/lib/types";
+import { limitByIp } from "@/app/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
 
@@ -44,6 +45,15 @@ function isDisallowedHost(host: string): boolean {
 }
 
 export async function POST(req: NextRequest) {
+  // Throttle sign-in attempts per IP to blunt credential stuffing / brute force.
+  const rl = limitByIp(req, "connect", 10, 60_000);
+  if (!rl.ok) {
+    return NextResponse.json(
+      { error: "Too many attempts. Please wait a minute and try again." },
+      { status: 429, headers: { "Retry-After": Math.ceil(rl.retryAfterMs / 1000).toString() } }
+    );
+  }
+
   let body: ConnectBody;
   try {
     body = (await req.json()) as ConnectBody;
