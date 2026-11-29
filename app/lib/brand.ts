@@ -18,6 +18,13 @@ export const brand = {
     border: "#e2e8f0",
   },
   logoGlyph: "◆", // simple mark used next to the wordmark
+  // Placeholder store links + QR target — swap for the real URLs at launch.
+  appLinks: {
+    appStore: "https://apps.apple.com/app/mailnook",
+    playStore: "https://play.google.com/store/apps/details?id=com.mailnook",
+    // What the QR code opens (use the live site / install URL for now).
+    qrTarget: "https://mailnook.app",
+  },
 } as const;
 
 export type Brand = typeof brand;

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { brand } from "./lib/brand";
 import { CATEGORY_ORDER, CATEGORIES } from "./lib/categories";
 import { SiteFooter } from "./components/SiteFooter";
+import { GetTheApp } from "./components/GetTheApp";
 
 const FEATURES = [
   {
@@ -116,6 +117,9 @@ export default function Home() {
           ))}
         </div>
       </section>
+
+      {/* Get the app */}
+      <GetTheApp />
 
       {/* Pricing CTA */}
       <section className="mx-auto max-w-6xl px-6 pb-8 text-center">
