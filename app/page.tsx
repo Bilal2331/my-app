@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { brand } from "./lib/brand";
 import { CATEGORY_ORDER, CATEGORIES } from "./lib/categories";
+import { SiteFooter } from "./components/SiteFooter";
 
 const FEATURES = [
   {
@@ -34,13 +35,21 @@ export default function Home() {
           <span style={{ color: brand.colors.primary }}>{brand.logoGlyph}</span>
           {brand.name}
         </div>
-        <Link
-          href="/inbox"
-          className="rounded-lg px-4 py-2 text-sm font-semibold text-white"
-          style={{ background: brand.colors.primary }}
-        >
-          Open demo inbox
-        </Link>
+        <nav className="flex items-center gap-4 text-sm">
+          <Link href="/pricing" className="hidden font-medium text-slate-600 hover:text-ink sm:block">
+            Pricing
+          </Link>
+          <Link href="/login" className="hidden font-medium text-slate-600 hover:text-ink sm:block">
+            Sign in
+          </Link>
+          <Link
+            href="/inbox"
+            className="rounded-lg px-4 py-2 font-semibold text-white"
+            style={{ background: brand.colors.primary }}
+          >
+            Open demo
+          </Link>
+        </nav>
       </header>
 
       {/* Hero */}
@@ -108,10 +117,18 @@ export default function Home() {
         </div>
       </section>
 
-      <footer className="mx-auto max-w-6xl px-6 py-10 text-center text-sm text-slate-400">
-        {brand.logoGlyph} {brand.name} · prototype · placeholder brand (easy to
-        swap)
-      </footer>
+      {/* Pricing CTA */}
+      <section className="mx-auto max-w-6xl px-6 pb-8 text-center">
+        <Link
+          href="/pricing"
+          className="inline-block rounded-xl px-6 py-3 text-base font-semibold text-white shadow-card"
+          style={{ background: brand.colors.primary }}
+        >
+          See pricing →
+        </Link>
+      </section>
+
+      <SiteFooter />
     </main>
   );
 }
