@@ -91,6 +91,12 @@ export default function InboxPage() {
     load(engine);
   }, [engine, load]);
 
+  // Honor ?filter=<category> (used by Daily Brief cleanup links).
+  useEffect(() => {
+    const f = new URLSearchParams(window.location.search).get("filter");
+    if (f && (f === "all" || f in CATEGORIES)) setFilter(f as Filter);
+  }, []);
+
   const showToast = (msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(null), 3200);
@@ -236,6 +242,12 @@ export default function InboxPage() {
         >
           ✎ Compose
         </button>
+        <Link
+          href="/brief"
+          className="mx-3 flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm text-slate-600 hover:bg-slate-50"
+        >
+          ☀️ Daily Brief
+        </Link>
         <Link
           href="/dashboard"
           className="mx-3 flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm text-slate-600 hover:bg-slate-50"
