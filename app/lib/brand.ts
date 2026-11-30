@@ -2,10 +2,10 @@
 // Everything in the UI reads from here, so changing the brand is a one-file edit.
 
 export const brand = {
-  name: "Mailnook",
+  name: "MailCove",
   tagline: "Email that sorts itself.",
   description:
-    "Connect your mailbox and let Mailnook color, tag and clean up every email automatically.",
+    "Connect your mailbox and let MailCove color, tag and clean up every email automatically.",
   // Primary brand color (indigo) and accent (teal).
   colors: {
     primary: "#4f46e5",
@@ -20,10 +20,10 @@ export const brand = {
   logoGlyph: "◆", // simple mark used next to the wordmark
   // Placeholder store links + QR target — swap for the real URLs at launch.
   appLinks: {
-    appStore: "https://apps.apple.com/app/mailnook",
-    playStore: "https://play.google.com/store/apps/details?id=com.mailnook",
+    appStore: "https://apps.apple.com/app/mailcove",
+    playStore: "https://play.google.com/store/apps/details?id=com.mailcove",
     // What the QR code opens (use the live site / install URL for now).
-    qrTarget: "https://mailnook.app",
+    qrTarget: "https://mailcove.app",
   },
 } as const;
 

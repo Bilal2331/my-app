@@ -1,4 +1,4 @@
-// Mailnook database schema.
+// MailCove database schema.
 // Provision a Postgres DB (Neon/Supabase), put its URL in DATABASE_URL, then:
 //   npx prisma migrate dev --name init
 
@@ -66,7 +66,7 @@ model VerificationToken {
   @@unique([identifier, token])
 }
 
-// ---------- Mailnook domain ----------
+// ---------- MailCove domain ----------
 
 enum Plan {
   FREE
@@ -83,7 +83,7 @@ model Mailbox {
   id          String   @id @default(cuid())
   userId      String
   address     String
-  provider    String // gmail, outlook, orange, imap, mailnook...
+  provider    String // gmail, outlook, orange, imap, mailcove...
   auth        MailAuth
   // Credentials are stored ENCRYPTED at rest (app-level encryption), never plain.
   secretEnc   String?  @db.Text // encrypted OAuth refresh token or IMAP password
@@ -91,7 +91,7 @@ model Mailbox {
   imapPort    Int?
   smtpHost    String?
   smtpPort    Int?
-  hosted      Boolean  @default(false) // true = a @mailnook mailbox we host
+  hosted      Boolean  @default(false) // true = a @mailcove mailbox we host
   lastSyncAt  DateTime?
   createdAt   DateTime @default(now())
 

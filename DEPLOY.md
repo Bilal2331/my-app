@@ -1,4 +1,4 @@
-# Deploying Mailnook
+# Deploying MailCove
 
 The app runs on **Vercel** (the app) + **Neon** (Postgres). No server to manage.
 It deploys in two stages: the demo goes live first with zero secrets, then you
@@ -12,7 +12,7 @@ add secrets to unlock accounts and AI.
    (`claude/email-management-client-21i98w`, or merge it to `main` first).
 4. Click **Deploy**.
 
-Within ~1 minute you get a live URL (e.g. `mailnook.vercel.app`). The demo
+Within ~1 minute you get a live URL (e.g. `mailcove.vercel.app`). The demo
 inbox, AI-less classification, dashboard, brief and PWA install all work.
 
 ## Stage 2 — unlock accounts + AI
@@ -25,7 +25,7 @@ In Vercel → **Project → Settings → Environment Variables**, add:
 | `AUTH_SECRET` | run `openssl rand -base64 32` and paste the output |
 | `MAIL_SECRET_KEY` | another `openssl rand -base64 32` |
 | `ANTHROPIC_API_KEY` | your Claude API key (enables AI) |
-| `NEXTAUTH_URL` | your live URL, e.g. `https://mailnook.vercel.app` |
+| `NEXTAUTH_URL` | your live URL, e.g. `https://mailcove.vercel.app` |
 
 Optional (Google login): `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`.
 
@@ -39,7 +39,7 @@ Now sign-up, login, live AI reply/compose and classification all work.
 
 ## Custom domain
 
-Vercel → Project → **Domains** → add `mailnook.ai` (or your domain) and follow
+Vercel → Project → **Domains** → add `mailcove.ai` (or your domain) and follow
 the DNS steps. HTTPS is automatic; the PWA becomes installable on the domain.
 
 ## Notes

@@ -1,4 +1,4 @@
-// Core domain types for Mailnook
+// Core domain types for MailCove
 
 export type CategoryId =
   | "important"

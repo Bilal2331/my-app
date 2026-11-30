@@ -1,6 +1,6 @@
-// Mailnook service worker — app-shell caching + offline fallback.
+// MailCove service worker — app-shell caching + offline fallback.
 // Bump CACHE when the shell changes to invalidate old entries.
-const CACHE = "mailnook-v1";
+const CACHE = "mailcove-v1";
 const SHELL = ["/", "/inbox", "/manifest.webmanifest", "/icon-192.png"];
 
 self.addEventListener("install", (event) => {

@@ -1,10 +1,10 @@
-# Mailnook — Architecture
+# MailCove — Architecture
 
 _Email that sorts itself: an AI-native email client, growing into a branded email service._
 
 ## Two products, two scaling profiles
 
-Mailnook is built in two layers that scale very differently. Keeping them
+MailCove is built in two layers that scale very differently. Keeping them
 separate is the core design decision.
 
 ### 1. The Client (ship first, scales cheaply)
@@ -18,7 +18,7 @@ reply and compose.
 - This is the product to launch to a big audience.
 
 ### 2. The Mailbox service (phase 2, scales with infrastructure)
-Gives the user a real `name@mailnook.com` address they send and receive from.
+Gives the user a real `name@mailcove.com` address they send and receive from.
 
 - Needs a mail host + domain + DNS (MX/SPF/DKIM/DMARC).
 - Start managed (**Migadu**: flat-rate, unlimited mailboxes, API) → migrate to
